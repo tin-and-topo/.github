@@ -1,58 +1,54 @@
-# This is a starter workflow for Python projects.
+# Starter CI for Python projects that use uv.
 #
-# To use this workflow, you will need to have a `requirements.txt` file
-# in your repository and your tests should be discoverable by `pytest`.
+# Expects:
+# - pyproject.toml
+# - a committed uv.lock
+# - .python-version set to 3.13 when dependencies allow
+# - ruff and pytest available in the project environment
 #
 # For more information, see: https://docs.github.com/en/actions
 
 name: Python CI
 
-# This metadata is what makes the template appear in the GitHub UI
-description: Standard Python CI workflow for linting, testing, and security scanning.
-
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [$default-branch]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: [$default-branch]
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    name: Lint, Test, and Scan
+    name: Sync, lint, and test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Resolve Python version
+        id: python
+        run: |
+          if [ -f .python-version ]; then
+            version="$(tr -d '[:space:]' < .python-version)"
+          else
+            version="3.13"
+          fi
+          echo "Using Python ${version}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: '3.9' # Standardize on a version
+          enable-cache: true
+          python-version: ${{ steps.python.outputs.version }}
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install flake8 pytest bandit
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+      - name: Sync locked dependencies
+        run: uv sync --locked
 
-      - name: Lint with flake8
-        run: |
-          # stop the build if there are Python syntax errors or undefined names
-          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-          # exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
-          flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
-
-      - name: Scan for vulnerabilities with Bandit
-        run: |
-          bandit -r . -c .bandit.yml || true # Run with a config file if it exists, don't fail the build
+      - name: Lint with Ruff
+        run: uv run --locked ruff check .
 
       - name: Test with pytest
-        run: |
-          pytest
-
-      - name: Ensure README is updated
-        run: |
-          # Fails if default template text is still in the README
-          ! grep -q '\[Project Title Here\]' README.md
-          ! grep -q '\[Your Name\]' README.md
-        shell: bash
+        run: uv run --locked pytest

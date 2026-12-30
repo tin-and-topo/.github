@@ -1,6 +1,6 @@
 {
   "name": "Node CI",
-  "description": "Install Node dependencies, then run lint and test scripts when available.",
+  "description": "Install locked Node dependencies, then run lint, typecheck, test, and build when those scripts exist.",
   "iconName": "node",
   "categories": [
     "JavaScript",
