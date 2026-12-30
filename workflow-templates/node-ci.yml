@@ -36,12 +36,35 @@ jobs:
       - name: Resolve Node version
         id: node
         run: |
+          # Match nvm: ignore # comments, blank lines, and surrounding whitespace.
+          read_node_version() {
+            awk '
+              {
+                line = $0
+                sub(/\r$/, "", line)
+                sub(/#.*/, "", line)
+                sub(/^[[:space:]]+/, "", line)
+                sub(/[[:space:]]+$/, "", line)
+                if (line == "") next
+                print line
+                exit
+              }
+            ' "$1"
+          }
+
           if [ -f .nvmrc ]; then
-            version="$(tr -d '[:space:]' < .nvmrc)"
+            version="$(read_node_version .nvmrc)"
+            pin_file=".nvmrc"
           elif [ -f .node-version ]; then
-            version="$(tr -d '[:space:]' < .node-version)"
+            version="$(read_node_version .node-version)"
+            pin_file=".node-version"
           else
             version="26"
+            pin_file=""
+          fi
+          if [ -n "${pin_file}" ] && [ -z "${version}" ]; then
+            echo "${pin_file} has no Node version." >&2
+            exit 1
           fi
           echo "Using Node ${version}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"

@@ -30,8 +30,25 @@ jobs:
       - name: Resolve Python version
         id: python
         run: |
+          # Match uv: skip blank lines and comments, then use the first version request.
           if [ -f .python-version ]; then
-            version="$(tr -d '[:space:]' < .python-version)"
+            version="$(
+              awk '
+                {
+                  line = $0
+                  sub(/\r$/, "", line)
+                  sub(/^[[:space:]]+/, "", line)
+                  sub(/[[:space:]]+$/, "", line)
+                  if (line == "" || substr(line, 1, 1) == "#") next
+                  print line
+                  exit
+                }
+              ' .python-version
+            )"
+            if [ -z "${version}" ]; then
+              echo ".python-version has no Python version request." >&2
+              exit 1
+            fi
           else
             version="3.13"
           fi
