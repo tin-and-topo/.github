@@ -1,37 +1,91 @@
+# Starter CI for Node.js and TypeScript projects.
+#
+# Expects:
+# - a committed package-lock.json
+# - Node current LTS pinned in .nvmrc or .node-version
+# - lint, typecheck, test, and build scripts in package.json when those checks apply
+#
+# For more information, see: https://docs.github.com/en/actions
+
 name: Node CI
 
 on:
   push:
-    branches: ["main"]
+    branches: [$default-branch]
   pull_request:
-    branches: ["main"]
+    branches: [$default-branch]
+
+permissions:
+  contents: read
 
 jobs:
   test:
-    name: Test Node project
+    name: Lint, typecheck, test, and build
     runs-on: ubuntu-latest
-
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "lts/*"
-
-      - name: Install dependencies
+      - name: Require committed lockfile
         run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
+          if [ ! -f package-lock.json ]; then
+            echo "Commit package-lock.json and install with npm ci." >&2
+            exit 1
           fi
 
-      - name: Run lint if available
+      - name: Resolve Node version
+        id: node
         run: |
-          if npm run | grep -q " lint"; then npm run lint; fi
+          # Match nvm: ignore # comments, blank lines, and surrounding whitespace.
+          read_node_version() {
+            awk '
+              {
+                line = $0
+                sub(/\r$/, "", line)
+                sub(/#.*/, "", line)
+                sub(/^[[:space:]]+/, "", line)
+                sub(/[[:space:]]+$/, "", line)
+                if (line == "") next
+                print line
+                exit
+              }
+            ' "$1"
+          }
 
-      - name: Run tests if available
-        run: |
-          if npm run | grep -q " test"; then npm test; fi
+          if [ -f .nvmrc ]; then
+            version="$(read_node_version .nvmrc)"
+            pin_file=".nvmrc"
+          elif [ -f .node-version ]; then
+            version="$(read_node_version .node-version)"
+            pin_file=".node-version"
+          else
+            version="26"
+            pin_file=""
+          fi
+          if [ -n "${pin_file}" ] && [ -z "${version}" ]; then
+            echo "${pin_file} has no Node version." >&2
+            exit 1
+          fi
+          echo "Using Node ${version}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Typecheck
+        run: npm run typecheck --if-present
+
+      - name: Test
+        run: npm test --if-present
+
+      - name: Build
+        run: npm run build --if-present

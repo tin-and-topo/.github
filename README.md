@@ -17,7 +17,7 @@ The files here provide a consistent baseline for contributions, support, and aut
 | AGENTS.md | Instructions for AI coding assistants interacting with our repos. |
 | .github/ISSUE_TEMPLATE | Default forms for creating new issues (bugs, features). |
 | .github/PULL_REQUEST_TEMPLATE.md | The default template for pull request descriptions. |
-| workflow-templates | Reusable GitHub Actions workflow templates for CI/CD. |
+| workflow-templates | Starter CI for Python (uv, Python 3.13, committed uv.lock, Ruff, pytest) and Node (current LTS, committed package-lock.json, npm ci, lint, typecheck, test, build). |
 | docs/branding.md | Earth-tone color guide for `tin+topo`. |
 | docs/branding.css | CSS custom properties and classes for that palette. |
 
